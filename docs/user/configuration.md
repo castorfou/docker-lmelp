@@ -396,6 +396,37 @@ Ces variables font partie de la configuration du conteneur : Watchtower ne les a
 pas. Après une mise à jour du compose, redéployer le service (`docker compose up -d pap`,
 ou « Update the stack » dans Portainer).
 
+## Variables de lmelp-streaming
+
+Le service `streaming` exécute l'image `ghcr.io/castorfou/lmelp-streaming` (nginx). Il sert
+l'audio des émissions à lmelp-mobile, sur Internet, à qui présente la clé d'écoute
+(en-tête `X-Lmelp-Cle`). C'est le seul service de la stack exposé sur Internet ; la
+décision est décrite dans l'ADR 0003 de back-office-lmelp.
+
+```bash
+# Port publié sur 127.0.0.1 de l'hôte (nginx écoute sur 80 dans le conteneur)
+STREAMING_PORT=8082
+```
+
+- **Port** : publié sur `127.0.0.1` seulement. On n'y entre que par le reverse proxy
+  (DSM sur le NAS, voir [Migration vers le NAS](migration-nas.md), étape 8), qui pose
+  l'en-tête `X-Real-IP` ; le débit est limité par IP réelle.
+- **Audio** : le dossier `AUDIO_PATH` du back-office (celui que `backend` monte sur
+  `/app/audios`) est monté en lecture seule sur `/srv/audios`. Aucune variable
+  supplémentaire.
+- **Backend** : nginx joint le backend sous le nom de service `backend` (port 8000),
+  résolu à chaque requête par le DNS de Docker, d'où le réseau `lmelp-network`. Seules
+  deux routes y mènent : `GET /api/cle-ecoute/verifier` (vérification de la clé) et
+  `POST /api/signalements`. Toute autre route `/api/…` répond `404`.
+- **Réseau Docker** : lmelp-streaming ne croit `X-Real-IP` que venant de
+  `172.16.0.0/12`, la plage des réseaux bridge de Docker. Si `lmelp-network` était hors
+  de cette plage (`docker network inspect <projet>_lmelp-network`), la limite de débit
+  s'appliquerait à tous les auditeurs ensemble, comme à une seule IP.
+
+La page « Configuration mobile » de lmelp met dans son QR code l'adresse de
+lmelp-streaming, déduite de sa propre adresse (`lmelp.` → `lmelp-streaming.`) : le nom
+d'hôte du reverse proxy doit suivre cette règle.
+
 ## Chemins des volumes
 
 Ces variables définissent où les données sont stockées sur l'hôte.

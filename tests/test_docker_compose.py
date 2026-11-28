@@ -1124,3 +1124,112 @@ class TestPapNasDocumentation:
         nas_port = TestPapService._env_value(".env.nas.example", "PAP_PORT")
         assert f":{nas_port}/api/donnees" in step
         assert "maturite_active" in step
+
+
+class TestStreamingService:
+    """lmelp-streaming serves the broadcasts' audio to lmelp-mobile, behind the
+    listening key (issue #105, back-office-lmelp ADR 0003)."""
+
+    VOLUME = "${AUDIO_PATH:-./data/audios}:/srv/audios:ro"
+    PORT = "127.0.0.1:${STREAMING_PORT:-8082}:80"
+    # Host ports already taken on the NAS by other services (issue #105).
+    NAS_TAKEN_PORTS = {"8000", "8081", "8085", "8090"}
+
+    def _streaming(self) -> dict[str, Any]:
+        services = TestPapService._services()
+        assert "streaming" in services, "streaming service should be defined"
+        streaming: dict[str, Any] = services["streaming"]
+        return streaming
+
+    def test_streaming_uses_lmelp_streaming_image(self):
+        streaming = self._streaming()
+        assert streaming["image"] == "ghcr.io/castorfou/lmelp-streaming:latest"
+        assert streaming["container_name"] == "lmelp-streaming"
+        assert streaming["restart"] == "unless-stopped"
+
+    def test_streaming_is_updated_by_watchtower(self):
+        labels = self._streaming()["labels"]
+        assert "com.centurylinklabs.watchtower.enable=true" in labels
+
+    def test_streaming_published_on_loopback_only(self):
+        """Only the DSM reverse proxy reaches it: it sets X-Real-IP, used for
+        the per-IP rate limit."""
+        assert self._streaming()["ports"] == [self.PORT]
+
+    def test_streaming_reads_backoffice_audios_read_only(self):
+        streaming = self._streaming()
+        assert streaming["volumes"] == [self.VOLUME]
+        backend_volumes = TestPapService._services()["backend"]["volumes"]
+        source = self.VOLUME.split(":/srv/audios", 1)[0]
+        assert f"{source}:/app/audios" in backend_volumes
+
+    def test_streaming_joins_backend_on_stack_network(self):
+        """nginx reaches the backend by its service name, backend:8000."""
+        streaming = self._streaming()
+        assert streaming["networks"] == ["lmelp-network"]
+        assert "backend" in streaming["depends_on"]
+
+    def test_streaming_healthcheck_uses_health_endpoint(self):
+        healthcheck = self._streaming()["healthcheck"]
+        assert healthcheck["test"] == [
+            "CMD",
+            "curl",
+            "-f",
+            "http://localhost/health",
+        ]
+
+    def test_streaming_logs_are_rotated(self):
+        logging = self._streaming()["logging"]
+        assert logging["driver"] == "json-file"
+        assert logging["options"] == {"max-size": "10m", "max-file": "3"}
+
+    @pytest.mark.parametrize("env_file", [".env.example", ".env.nas.example"])
+    def test_env_examples_set_streaming_port(self, env_file):
+        assert TestPapService._env_value(env_file, "STREAMING_PORT") == "8082"
+
+    @pytest.mark.parametrize("env_file", [".env.example", ".env.nas.example"])
+    def test_streaming_port_not_used_by_another_service(self, env_file):
+        port = TestPapService._env_value(env_file, "STREAMING_PORT")
+        others = {
+            line.split("=", 1)[1].strip()
+            for line in Path(env_file).read_text().splitlines()
+            if re.match(r"^[A-Z_]+_PORT=", line) and not line.startswith("STREAMING")
+        }
+        assert port not in others
+
+    def test_nas_streaming_port_is_free_on_the_nas(self):
+        port = TestPapService._env_value(".env.nas.example", "STREAMING_PORT")
+        assert port not in self.NAS_TAKEN_PORTS
+
+
+class TestStreamingDocumentation:
+    """Configuration and NAS docs cover lmelp-streaming (issue #105)."""
+
+    def test_configuration_doc_has_streaming_section(self):
+        doc = Path("docs/user/configuration.md").read_text()
+        section = doc.split("## Variables de lmelp-streaming", 1)[1]
+        section = section.split("\n## ", 1)[0]
+        assert "STREAMING_PORT" in section
+        assert "/srv/audios" in section
+        assert "172.16.0.0/12" in section
+
+    def test_step8_reverse_proxy_entry_for_streaming(self):
+        text = Path(TestPapNasDocumentation.DOC).read_text()
+        step = TestPapNasDocumentation._section(text, "Étape 8")
+        rule = step.split("**lmelp-streaming**", 1)[1]
+        assert "lmelp-streaming.ascot63.synology.me" in rule
+        assert "Enable HSTS" in rule
+        assert "Access control profile: Internet" in rule
+        assert "X-Real-IP" in rule
+        assert "$remote_addr" in rule
+        nas_port = TestPapService._env_value(".env.nas.example", "STREAMING_PORT")
+        assert f"Port: {nas_port}" in rule
+
+    def test_step9_validates_streaming_from_internet(self):
+        text = Path(TestPapNasDocumentation.DOC).read_text()
+        step = TestPapNasDocumentation._section(text, "Étape 9")
+        assert "lmelp-streaming.ascot63.synology.me/health" in step
+        assert "X-Lmelp-Cle" in step
+        assert "206" in step
+        assert "403" in step
+        assert "docker network inspect" in step
