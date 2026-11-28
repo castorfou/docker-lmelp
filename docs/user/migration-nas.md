@@ -330,10 +330,10 @@ laquelle lmelp-streaming limite le débit. Le certificat doit couvrir
   **Publier** après un arbitrage crée un commit `chore(data): publication depuis le
   NAS` sur `main` de `castorfou/lmelp-pap` et une notification ntfy `pap - …` (voir
   [Variables de l'appli pap](configuration.md#variables-de-lappli-pap))
-- [ ] `lmelp-network` est dans `172.16.0.0/12`, seule plage d'où lmelp-streaming croit
+- [:white_check_mark:] `lmelp-network` est dans `172.16.0.0/12`, seule plage d'où lmelp-streaming croit
   `X-Real-IP` : `docker network inspect <projet>_lmelp-network` (champ `Subnet`).
   Sinon, la limite de débit s'appliquerait à tous les auditeurs comme à une seule IP
-- [ ] lmelp-streaming répond depuis Internet, avec la clé lue sur la page
+- [:white_check_mark:] lmelp-streaming répond depuis Internet, avec la clé lue sur la page
   « Configuration mobile » de lmelp :
     - `curl -I https://lmelp-streaming.ascot63.synology.me/health` répond `200` ;
     - `curl -I -H "X-Lmelp-Cle: <clé>" https://lmelp-streaming.ascot63.synology.me/audios/<audio_rel_filename>`
