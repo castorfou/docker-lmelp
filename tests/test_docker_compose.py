@@ -1232,4 +1232,5 @@ class TestStreamingDocumentation:
         assert "X-Lmelp-Cle" in step
         assert "206" in step
         assert "403" in step
+        assert "lmelp-streaming.ascot63.synology.me/api/cle-ecoute" in step
         assert "docker network inspect" in step
