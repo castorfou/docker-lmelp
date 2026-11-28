@@ -67,6 +67,7 @@ docker compose ps
 | **backoffice-frontend** | ghcr.io/castorfou/lmelp-frontend:latest | 8080 | Interface web lmelp (PWA) |
 | **lmelp-export** (optionnel) | ghcr.io/castorfou/lmelp-mobile-export:latest | - | Publication horaire de la base mobile (GitHub Release, notifications ntfy), export Android via ADB |
 | **pap** | ghcr.io/castorfou/lmelp-pap:latest | 8090 | Appli pap (castorfou/lmelp-pap) |
+| **streaming** | ghcr.io/castorfou/lmelp-streaming:latest | 127.0.0.1:8082 | Audio des émissions pour lmelp-mobile, derrière la clé d'écoute (seul service exposé sur Internet, via reverse proxy) |
 | **pgx-keys-watchdog** (optionnel) | alpine:latest | - | Réapplique les permissions des clés SSH PGX (backend et clé historique) |
 
 ## 📚 Documentation complète
@@ -130,7 +131,7 @@ docker-lmelp/
 ├── data/                   # Données persistantes (non versionnées)
 │   ├── mongodb/            # Données MongoDB
 │   ├── backups/            # Backups MongoDB
-│   ├── audios/             # Fichiers audio LMELP (backend, et pap pour les remises)
+│   ├── audios/             # Fichiers audio LMELP (backend, pap pour les remises, streaming en lecture seule)
 │   ├── mongodb-logs/       # Logs MongoDB (mongod, backup, rotation)
 │   ├── logs/lmelp-export/  # Log de la boucle de publication de lmelp-export
 │   ├── logs/lmelp-export-state/ # État ok/échec de la publication (notifications ntfy)

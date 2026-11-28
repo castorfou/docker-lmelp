@@ -155,6 +155,40 @@ services:
     networks:
       - lmelp-network
 
+  # Audio des émissions pour lmelp-mobile, derrière la clé d'écoute (ADR 0003
+  # de back-office-lmelp). Seul service exposé sur Internet, par le reverse
+  # proxy DSM. nginx joint le backend sous le nom de service backend:8000, et
+  # n'y appelle que GET /api/cle-ecoute/verifier et POST /api/signalements.
+  streaming:
+    image: ghcr.io/castorfou/lmelp-streaming:latest
+    container_name: lmelp-streaming
+    restart: unless-stopped
+    # Publié sur 127.0.0.1 seulement : on n'y entre que par le reverse proxy
+    # DSM, qui pose X-Real-IP (le débit est limité par IP réelle)
+    ports:
+      - "127.0.0.1:${STREAMING_PORT:-8082}:80"
+    # Dossier audio du back-office (le même que backend sur /app/audios), en
+    # lecture seule
+    volumes:
+      - ${AUDIO_PATH:-./data/audios}:/srv/audios:ro
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - lmelp-network
+
   # LMELP Export Service (Android ADB)
   lmelp-export:
     image: ghcr.io/castorfou/lmelp-mobile-export:latest

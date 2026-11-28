@@ -135,6 +135,7 @@ docker compose ps
 # lmelp-backoffice-frontend   Up (healthy)
 # lmelp-export                Up (healthy)
 # lmelp-pap                   Up (healthy)
+# lmelp-streaming             Up (healthy)
 # lmelp-pgx-keys-watchdog     Up
 ```
 
@@ -145,6 +146,7 @@ Les services devraient afficher **"Up (healthy)"** une fois complètement opéra
 - **Frontend** : Endpoint `/health` du serveur web nginx
 - **lmelp-export** : `ping` MongoDB via pymongo
 - **pap** : endpoint `/health` (healthcheck défini dans l'image)
+- **streaming** : endpoint `/health` du serveur nginx
 
 **Temps de démarrage** : Attendez 30-60 secondes après `docker compose up` pour que tous les services passent à l'état "healthy".
 

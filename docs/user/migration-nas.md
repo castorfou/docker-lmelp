@@ -284,6 +284,29 @@ Le port de destination est celui de l'appli pap (`PAP_PORT`, `8085` dans
 `.env.nas.example`). Dans le conteneur, l'appli écoute toujours sur 8090 ; le port
 8090 du NAS est déjà occupé par un autre service.
 
+**lmelp-streaming**
+
+- Reverse Proxy Name: lmelp-streaming
+- Source
+    - Protocol: HTTPS
+    - Hostname: lmelp-streaming.ascot63.synology.me
+    - Port: 443
+    - Enable HSTS
+    - Access control profile: Internet
+- Destination
+    - Protocol: HTTP
+    - Hostname: localhost
+    - Port: 8082
+- Custom Header: `X-Real-IP` = `$remote_addr`
+
+C'est la seule règle ouverte sur Internet : lmelp et pap restent en réseau local. Le port
+de destination est `STREAMING_PORT` (`8082` dans `.env.nas.example`), publié sur
+`127.0.0.1` du NAS seulement. L'en-tête `X-Real-IP` porte l'IP de l'auditeur, sur
+laquelle lmelp-streaming limite le débit. Le certificat doit couvrir
+`lmelp-streaming.ascot63.synology.me` (`*.ascot63.synology.me`). Le nom compte : la page
+« Configuration mobile » de lmelp déduit l'adresse du QR code de sa propre adresse
+(`lmelp.` → `lmelp-streaming.`).
+
 
 ## Étape 9 — Valider le déploiement
 
@@ -307,6 +330,16 @@ Le port de destination est celui de l'appli pap (`PAP_PORT`, `8085` dans
   **Publier** après un arbitrage crée un commit `chore(data): publication depuis le
   NAS` sur `main` de `castorfou/lmelp-pap` et une notification ntfy `pap - …` (voir
   [Variables de l'appli pap](configuration.md#variables-de-lappli-pap))
+- [:white_check_mark:] `lmelp-network` est dans `172.16.0.0/12`, seule plage d'où lmelp-streaming croit
+  `X-Real-IP` : `docker network inspect <projet>_lmelp-network` (champ `Subnet`).
+  Sinon, la limite de débit s'appliquerait à tous les auditeurs comme à une seule IP
+- [:white_check_mark:] lmelp-streaming répond depuis Internet, avec la clé lue sur la page
+  « Configuration mobile » de lmelp :
+    - `curl -I https://lmelp-streaming.ascot63.synology.me/health` répond `200` ;
+    - `curl -I -H "X-Lmelp-Cle: <clé>" https://lmelp-streaming.ascot63.synology.me/audios/<audio_rel_filename>`
+      répond `200`, et `206` avec en plus `-H "Range: bytes=0-99"` ;
+    - sans clé, ou avec une fausse clé, la même requête répond `403` ;
+    - `https://lmelp-streaming.ascot63.synology.me/api/cle-ecoute` répond `404`
 - [:white_check_mark:] `docker exec lmelp-mongo mongosh masque_et_la_plume --eval "db.emissions.countDocuments()"` renvoie un nombre cohérent avec l'ancienne installation (fais en root depuis le container lmelp-mongo : `mongosh masque_et_la_plume --eval "db.emissions.countDocuments()"`)
 - [:white_check_mark:] Un backup manuel fonctionne (`FORCE_BACKUP=1 /scripts/backup_mongodb.sh`, voir [Backups & Restauration](backup-restore.md))
 - [:white_check_mark:] La bibliothèque Calibre est visible depuis le back-office (lecture seule)
